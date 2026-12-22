@@ -72,7 +72,10 @@ progress{width:45%;accent-color:var(--acc)}
 <div id="settings" hidden>
 <section><h2>Appearance</h2><div class="seg" id="theme"><button type="button" data-t="light">Light</button><button type="button" data-t="dark">Dark</button><button type="button" data-t="auto">Auto</button></div></section>
 <section><h2>During workouts</h2><button id="wake" type="button" style="width:100%"></button></section>
+<section><h2>Rest timer</h2><label class="m">Heavy lifts<select id="rheavy"></select></label><label class="m">Other exercises<select id="rother"></select></label><button id="sound" type="button" style="width:100%"></button></section>
+<section><h2>Weekly goal</h2><label class="m">Training days per week<select id="goal"></select></label></section>
 <section><h2>Backup</h2><p class="m" id="backed"></p><div class="row"><button id="exp">Export</button><button id="imp">Import</button></div><input type="file" id="file" accept=".json,application/json" hidden></section>
+<p class="m" id="ver" style="text-align:center"></p>
 </div>
 
 </main><button id="timer" hidden></button>
@@ -117,7 +120,7 @@ const PLAN={"Upper A":[["Incline machine press",3,6,10],["Lat pulldown",3,8,12],
 "Lower A":[["Hack squat",3,6,10],["Dumbbell Romanian deadlift",3,8,12],["Leg extension",3,10,15],["Seated leg curl",3,10,15],["Standing calf raise",3,10,15],["Cable crunch",3,10,15]],
 "Upper B":[["Incline dumbbell press",3,8,12],["Assisted pull-up",3,6,10],["Seated cable row",3,8,12],["Pec deck",2,10,15],["Dumbbell lateral raise",4,12,20],["Reverse pec deck",3,12,20],["Hammer curl",2,10,15],["Overhead cable extension",2,10,15]],
 "Lower B":[["Leg press",3,10,12],["Machine hip thrust",3,8,12],["Bulgarian split squat",2,8,12],["Lying leg curl",3,10,15],["Seated calf raise",3,10,15],["Hanging knee raise",3,10,15]]};
-const DAYS=Object.keys(PLAN),KEY="lift.v1";
+const DAYS=Object.keys(PLAN),KEY="lift.v1",VERSION="15 (22 Dec 2026)";
 const $=i=>document.getElementById(i);
 let S={sessions:[],swaps:{},draft:{},backup:0};
 try{S={...S,...JSON.parse(localStorage.getItem(KEY))}}catch(e){}
@@ -165,7 +168,7 @@ let cur=0,curDay;
 function draw(){
 const now=new Date(),mon=new Date(now.getFullYear(),now.getMonth(),now.getDate()-(now.getDay()+6)%7);
 const dates=[...new Set(S.sessions.map(s=>new Date(s.at).toDateString()))].map(d=>new Date(d));
-$("stats").textContent=`Days trained: ${dates.filter(d=>d>=mon).length} of 3 this week, ${dates.filter(d=>d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear()).length} this month, ${dates.length} total`;
+$("stats").textContent=`Days trained: ${dates.filter(d=>d>=mon).length} of ${S.goal||3} this week, ${dates.filter(d=>d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear()).length} this month, ${dates.length} total`;
 $("tabs").textContent="";DAYS.forEach(d=>$("tabs").append(btn(d,()=>{day=d;draw()},d===day?"on":"")));
 const L=$("list");L.textContent="";const dr=S.draft[day]||{};
 S.notes=S.notes||{};$("short").textContent="Short session: "+(S.short?"on":"off");$("short").className=S.short?"on":"";
@@ -189,7 +192,7 @@ const big=(f,unit,by)=>{const row=el("div",null,"big"),l=el("label",null,"m"),x=
 const nudge=dir=>{x.value=String(Math.max(0,Math.round(((parseFloat(x.value.replace(",","."))||0)+dir*by)*100)/100));x.oninput()};
 const m=btn("−",()=>nudge(-1)),p=btn("+",()=>nudge(1));m.setAttribute("aria-label","Less "+unit);p.setAttribute("aria-label","More "+unit);row.append(m,l,p);c.append(row);return x};
 const w=big("w","kg",step),reps=big("r","reps",1);
-c.append(btn(`Log set ${k+1} of ${n}`,()=>{if(!(parseInt(reps.value)>0)){reps.focus();return}v.w=w.value.replace(",",".")||"0";v.r=reps.value;v.ok=true;keep();draw();rest(lo<=8?150:90)},"go log"))}
+c.append(btn(`Log set ${k+1} of ${n}`,()=>{if(!(parseInt(reps.value)>0)){reps.focus();return}v.w=w.value.replace(",",".")||"0";v.r=reps.value;v.ok=true;keep();draw();rest(lo<=8?S.rheavy??150:S.rother??90)},"go log"))}
 else{const ef=el("div",null,"row");["Easy","Hard","Maxed"].forEach(t=>ef.append(btn(t,()=>{d.effort=d.effort===t?"":t;keep();draw()},d.effort===t?"on":"")));c.append(el("p","How did it feel?","m"),ef);
 if(cur<list.length-1)c.append(btn("Next exercise",()=>go(cur+1),"go log"))}
 const nav=el("div",null,"row nav");const back=btn("Back",()=>go(cur-1)),fwd=btn("Skip",()=>go(cur+1));back.disabled=cur===0;fwd.disabled=cur===list.length-1;nav.append(back,fwd);c.append(nav);const pane=el("div",null,"pane");pane.append(c);L.append(pane);
@@ -210,9 +213,9 @@ c.append(btn("Done editing",()=>{draw();drawProgress()}));
 const b=btn("Delete",()=>{if(b.textContent==="Delete"){b.textContent="Tap again to delete";return}S.sessions=S.sessions.filter(x=>x!==s);save();draw();drawProgress()});c.append(b);H.append(c)});
 $("backed").textContent=S.backup?"Last export: "+new Date(S.backup).toLocaleDateString("en-GB"):"Never exported. Save to iCloud Drive in the Files app.";
 if(S.sessions.length&&Date.now()-S.backup>14*864e5)$("backed").textContent+=" Backup due."}
-function rest(sec){end=Date.now()+sec*1000;try{ac=ac||new AudioContext();ac.resume()}catch(e){}tick()}
+function rest(sec){if(!sec){end=0;tick();return}end=Date.now()+sec*1000;try{ac=ac||new AudioContext();ac.resume()}catch(e){}tick()}
 function tick(){const t=$("timer");if(!end){t.hidden=true;return}const s=Math.ceil((end-Date.now())/1000);t.hidden=false;
-if(s<=0){end=0;t.textContent="Rest over. Next set.";try{const o=ac.createOscillator();o.frequency.value=880;o.connect(ac.destination);o.start();o.stop(ac.currentTime+.4)}catch(e){}setTimeout(()=>{if(!end)t.hidden=true},4000);return}
+if(s<=0){end=0;t.textContent="Rest over. Next set.";try{if(S.sound===false)throw 0;const o=ac.createOscillator();o.frequency.value=880;o.connect(ac.destination);o.start();o.stop(ac.currentTime+.4)}catch(e){}setTimeout(()=>{if(!end)t.hidden=true},4000);return}
 t.textContent=`Rest ${Math.floor(s/60)}:${String(s%60).padStart(2,"0")} · tap to skip`}
 setInterval(()=>{if(end)tick()},500);$("timer").onclick=()=>{end=0;tick()};
 $("finish").onclick=()=>{const dr=S.draft[day]||{};
@@ -220,13 +223,19 @@ const names=PLAN[day].map(([b],i)=>(S.swaps[day]||{})[i]||b);
 const ex=names.filter(n=>dr[n]).map(n=>({name:n,effort:dr[n].effort,sets:dr[n].sets.filter(a=>a.ok).map(a=>({w:parseFloat(a.w)||0,r:parseInt(a.r)}))})).filter(e=>e.sets.length);
 if(!ex.length){$("msg").textContent="Log at least one set first.";scrollTo(0,0);return}
 S.sessions.unshift({day,at:Date.now(),ex});S.short=false;delete S.draft[day];curDay=null;const done=day;day=nextDay();save();draw();$("msg").textContent=done+" saved. Your summary is in Progress.";end=0;tick();scrollTo(0,0)};
+function prefs(){const fill=(id,opts,val,label,key)=>{const s=$(id);s.textContent="";opts.forEach(v=>{const o=el("option",label(v));o.value=v;o.selected=v===val;s.append(o)});s.onchange=()=>{S[key]=+s.value;save();draw()}};
+const time=v=>v?`${Math.floor(v/60)}:${String(v%60).padStart(2,"0")}`:"Off",times=[0,60,90,120,150,180,240];
+fill("rheavy",times,S.rheavy??150,time,"rheavy");fill("rother",times,S.rother??90,time,"rother");fill("goal",[2,3,4,5,6],S.goal||3,v=>v+" days","goal");
+const b=$("sound"),on=S.sound!==false;b.textContent="Sound when rest ends: "+(on?"on":"off");b.className=on?"on":"";b.onclick=()=>{S.sound=!on;save();prefs()};
+$("ver").textContent="Lift version "+VERSION}
+prefs();
 $("short").onclick=()=>{S.short=!S.short;save();draw()};
 $("exp").onclick=async()=>{const name="lift-backup-"+new Date().toISOString().slice(0,10)+".json",file=new File([JSON.stringify(S)],name,{type:"application/json"});
 try{if(navigator.canShare&&navigator.canShare({files:[file]}))await navigator.share({files:[file]});else{const a=el("a");a.href=URL.createObjectURL(file);a.download=name;a.click()}S.backup=Date.now();save();draw()}catch(e){}};
 $("imp").onclick=()=>$("file").click();
 $("file").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
 try{const d=JSON.parse(await f.text());if(!Array.isArray(d.sessions)||!d.sessions.every(s=>DAYS.includes(s.day)&&Array.isArray(s.ex)))throw 0;
-if(!confirm(`Replace what's on this phone with ${d.sessions.length} workouts from the backup?`))return;S={sessions:d.sessions,swaps:d.swaps||{},draft:d.draft||{},backup:d.backup||0,food:d.food,body:d.body,notes:d.notes||{},awake:d.awake,steps:d.steps||{},theme:d.theme||S.theme};save();paint();drawFood();drawProgress();day=nextDay();draw();$("msg").textContent="Backup restored."}catch(x){$("msg").textContent="That file isn't a Lift backup."}scrollTo(0,0)};
+if(!confirm(`Replace what's on this phone with ${d.sessions.length} workouts from the backup?`))return;S={sessions:d.sessions,swaps:d.swaps||{},draft:d.draft||{},backup:d.backup||0,food:d.food,body:d.body,notes:d.notes||{},awake:d.awake,steps:d.steps||{},theme:d.theme||S.theme,short:d.short,rheavy:d.rheavy,rother:d.rother,sound:d.sound,goal:d.goal};save();paint();prefs();drawFood();drawProgress();day=nextDay();draw();$("msg").textContent="Backup restored."}catch(x){$("msg").textContent="That file isn't a Lift backup."}scrollTo(0,0)};
 draw();
 function paint(){const t=S.theme||"light";document.documentElement.dataset.theme=t;document.querySelectorAll("#theme button").forEach(b=>{b.className=b.dataset.t===t?"on":"";b.setAttribute("aria-pressed",b.dataset.t===t)})}
 document.querySelectorAll("#theme button").forEach(b=>b.onclick=()=>{S.theme=b.dataset.t;save();paint()});paint();
