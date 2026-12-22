@@ -89,6 +89,11 @@ if(prev.effort==="Easy")return "Felt easy last time: "+up+".";
 if(prev.sets.every(a=>a.r>=hi))return "Top of range hit: "+up+".";
 if(prev.sets.some(a=>a.r<lo))return "Below "+lo+" reps last time: "+(assist?"use more assistance.":"drop the weight slightly.");
 return "Same weight, try for one more rep."}
+const DEMO={"Incline machine press": "Leverage_Incline_Chest_Press", "Incline dumbbell press": "Incline_Dumbbell_Press", "Machine chest press": "Leverage_Chest_Press", "Pec deck": "Butterfly", "Lat pulldown": "Wide-Grip_Lat_Pulldown", "Assisted pull-up": "Band_Assisted_Pull-Up", "Chest-supported row": "Lying_T-Bar_Row", "Seated cable row": "Seated_Cable_Rows", "Single-arm cable pulldown": "One_Arm_Lat_Pulldown", "Machine shoulder press": "Leverage_Shoulder_Press", "Seated dumbbell shoulder press": "Dumbbell_Shoulder_Press", "Dumbbell lateral raise": "Side_Lateral_Raise", "Reverse pec deck": "Reverse_Machine_Flyes", "Face pull": "Face_Pull", "Cable triceps pushdown": "Triceps_Pushdown", "Overhead cable extension": "Cable_Rope_Overhead_Triceps_Extension", "Cable curl": "Standing_Biceps_Cable_Curl", "Dumbbell curl": "Dumbbell_Bicep_Curl", "Hammer curl": "Hammer_Curls", "Hack squat": "Hack_Squat", "Leg press": "Leg_Press", "Smith machine squat": "Smith_Machine_Squat", "Leg extension": "Leg_Extensions", "Bulgarian split squat": "Split_Squat_with_Dumbbells", "Dumbbell Romanian deadlift": "Stiff-Legged_Dumbbell_Deadlift", "Seated leg curl": "Seated_Leg_Curl", "Lying leg curl": "Lying_Leg_Curls", "Standing calf raise": "Standing_Calf_Raises", "Seated calf raise": "Seated_Calf_Raise", "Cable crunch": "Cable_Crunch"},IMG="https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@a304abf2afcf2d2e89db658431f2a1ae52b5ebf1/exercises/";
+let flip;
+function demo(g,name){const img=el("img");img.alt=name+" demonstration";img.style.cssText="width:100%;border-radius:8px";const note=el("p",name==="Assisted pull-up"?"Photos show the band version.":name==="Dumbbell Romanian deadlift"?"Photos show a similar stiff-leg version.":"","m");let k=0,failed=false;
+img.onerror=()=>{failed=true;img.hidden=true;note.textContent="Couldn't load the photos. Check your signal."};
+g.addEventListener("toggle",()=>{clearInterval(flip);if(!g.open)return;img.src=IMG+DEMO[name]+"/"+k+".jpg";flip=setInterval(()=>{if(!img.isConnected)return clearInterval(flip);if(!failed){k=1-k;img.src=IMG+DEMO[name]+"/"+k+".jpg"}},1200)});g.append(img,note)}
 function draw(){
 const now=new Date(),mon=new Date(now.getFullYear(),now.getMonth(),now.getDate()-(now.getDay()+6)%7);
 const dates=[...new Set(S.sessions.map(s=>new Date(s.at).toDateString()))].map(d=>new Date(d));
@@ -107,16 +112,24 @@ const inp=(f,label)=>{const x=el("input");x.type="text";x.inputMode=f==="w"?"dec
 const w=inp("w","kg"),r=inp("r","reps");
 const tick=btn("✓",()=>{if(!(parseInt(v.r)>0)){$("msg").textContent="";r.focus();return}if(v.w===""&&p)v.w=String(p.w);w.value=v.w;v.ok=!v.ok;tick.className=v.ok?"on":"";keep();if(v.ok)rest(lo<=8?150:90)},v.ok?"on":"");
 tick.setAttribute("aria-label","Log set "+(k+1));row.append(el("span",k+1+".","m"),w,r,tick);c.append(row)}
+const next=()=>d.sets.slice(0,n).findIndex(a=>!a.ok);
+const source=k=>k>0&&d.sets[k-1].ok?d.sets[k-1]:prev&&(prev.sets[k]||prev.sets[prev.sets.length-1]);
+const step=(S.steps=S.steps||{})[name]||(name.toLowerCase().includes("dumbbell")||name==="Hammer curl"?2:2.5);
+const nudge=dir=>{const k=next();if(k<0){$("msg").textContent="All sets are logged.";return}const v=d.sets[k],from=parseFloat(v.w!==""?v.w:(source(k)||{}).w)||0;v.w=String(Math.max(0,Math.round((from+dir*step)*100)/100));keep();draw()};
+const quick=el("div",null,"row");quick.append(btn("− "+step+"kg",()=>nudge(-1)),btn("+ "+step+"kg",()=>nudge(1)),btn("Repeat set",()=>{const k=next();if(k<0){$("msg").textContent="All sets are logged.";return}const v=d.sets[k],from=source(k);if(!from){$("msg").textContent="Enter your first set, then repeat it.";scrollTo(0,0);return}if(v.w==="")v.w=String(from.w);v.r=String(from.r);v.ok=true;keep();draw();rest(lo<=8?150:90)}));c.append(quick);
 const ef=el("div",null,"row");["Easy","Hard","Maxed"].forEach(t=>ef.append(btn(t,()=>{d.effort=d.effort===t?"":t;keep();draw()},d.effort===t?"on":"")));c.append(el("p","How did it feel?","m"),ef);
-const g=el("details");g.append(el("summary","Form guide and swap"),el("p",cue),el("p","Avoid: "+miss,"m"));
+const g=el("details");g.append(el("summary","Form guide and swap"));if(DEMO[name])demo(g,name);g.append(el("p",cue),el("p","Avoid: "+miss,"m"));
+const st=el("select");st.setAttribute("aria-label",name+" weight step");[1,1.25,2,2.5,5,10].forEach(x=>{const o=el("option","Weight step: "+x+"kg");o.value=x;o.selected=x===step;st.append(o)});st.onchange=()=>{S.steps[name]=+st.value;save();draw()};g.append(st);
 const a=el("a","Watch a demo");a.href="https://www.youtube.com/results?search_query="+encodeURIComponent(name+" form");a.target="_blank";a.rel="noopener";g.append(a);
 const sel=el("select");sel.setAttribute("aria-label","Swap "+name);const used=PLAN[day].map(([b],j)=>(S.swaps[day]||{})[j]||b);
 Object.keys(EX).filter(k=>EX[k][0]===muscle&&(k===name||!used.includes(k))).forEach(k=>{const o=el("option",k);o.selected=k===name;sel.append(o)});
 sel.onchange=()=>{(S.swaps[day]=S.swaps[day]||{})[i]=sel.value;save();draw()};
 g.append(el("p",`Swap for another ${muscle.toLowerCase()} exercise:`,"m"),sel);c.append(g);L.append(c)});
 const H=$("hist");H.textContent="";if(!S.sessions.length)H.append(el("p","No workouts yet.","m"));
-S.sessions.slice(0,30).forEach(s=>{const c=el("section");c.append(el("h2",`${s.day} · ${new Date(s.at).toLocaleDateString("en-GB",{day:"numeric",month:"short"})}`));
-s.ex.forEach(e=>c.append(el("p",`${e.name}: ${e.sets.map(a=>a.w+"×"+a.r).join(", ")}`,"m")));
+S.sessions.slice(0,30).forEach(s=>{const c=el("details");c.append(el("summary",`${s.day} · ${new Date(s.at).toLocaleDateString("en-GB",{day:"numeric",month:"short"})}`));
+s.ex.forEach(e=>{c.append(el("p",e.name,"m"));e.sets.forEach((a,k)=>{const row=el("div",null,"item");const f=(key,unit)=>{const x=el("input");x.inputMode="decimal";x.value=a[key];x.setAttribute("aria-label",`${e.name} set ${k+1} ${unit}`);x.onchange=()=>{const v=parseFloat(x.value.replace(",","."));if(v>0||(key==="w"&&v===0)){a[key]=key==="r"?Math.round(v):v;save()}else x.value=a[key]};return x};
+row.append(f("w","kg"),el("span","kg ×","m"),f("r","reps"),btn("✕",()=>{e.sets.splice(e.sets.indexOf(a),1);if(!e.sets.length)s.ex.splice(s.ex.indexOf(e),1);if(!s.ex.length)S.sessions.splice(S.sessions.indexOf(s),1);save();row.remove()}));c.append(row)})});
+c.append(btn("Done editing",()=>draw()));
 const b=btn("Delete",()=>{if(b.textContent==="Delete"){b.textContent="Tap again to delete";return}S.sessions=S.sessions.filter(x=>x!==s);save();draw()});c.append(b);H.append(c)});
 $("backed").textContent=S.backup?"Last export: "+new Date(S.backup).toLocaleDateString("en-GB"):"Never exported. Save to iCloud Drive in the Files app.";
 if(S.sessions.length&&Date.now()-S.backup>14*864e5)$("backed").textContent+=" Backup due."}
@@ -136,7 +149,7 @@ try{if(navigator.canShare&&navigator.canShare({files:[file]}))await navigator.sh
 $("imp").onclick=()=>$("file").click();
 $("file").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
 try{const d=JSON.parse(await f.text());if(!Array.isArray(d.sessions)||!d.sessions.every(s=>DAYS.includes(s.day)&&Array.isArray(s.ex)))throw 0;
-if(!confirm(`Replace what's on this phone with ${d.sessions.length} workouts from the backup?`))return;S={sessions:d.sessions,swaps:d.swaps||{},draft:d.draft||{},backup:d.backup||0,food:d.food,body:d.body,notes:d.notes||{},awake:d.awake};save();drawFood();drawProgress();day=nextDay();draw();$("msg").textContent="Backup restored."}catch(x){$("msg").textContent="That file isn't a Lift backup."}scrollTo(0,0)};
+if(!confirm(`Replace what's on this phone with ${d.sessions.length} workouts from the backup?`))return;S={sessions:d.sessions,swaps:d.swaps||{},draft:d.draft||{},backup:d.backup||0,food:d.food,body:d.body,notes:d.notes||{},awake:d.awake,steps:d.steps||{}};save();drawFood();drawProgress();day=nextDay();draw();$("msg").textContent="Backup restored."}catch(x){$("msg").textContent="That file isn't a Lift backup."}scrollTo(0,0)};
 draw();
 navigator.storage?.persist?.();
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});

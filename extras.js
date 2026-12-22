@@ -13,8 +13,15 @@ function totals(meals,days){const t={};meals.forEach(m=>{const lines=items(m).sp
 const x=line.match(/^(\d+(?:\.\d+)?)\s*(kg|g|ml|l)?(?:\s*x)?\s+(.+)$/i);let q=x?parseFloat(x[1]):1,u=x?(x[2]||"").toLowerCase():"";const n=x?x[3]:line;
 if(u==="kg"){q*=1000;u="g"}if(u==="l"){q*=1000;u="ml"}const k=n.toLowerCase()+"|"+u;t[k]=t[k]||{n,u,q:0};t[k].q+=q*days})});return t}
 const amount=x=>x.q>=1000&&x.u?`${+(x.q/1000).toFixed(2)}${x.u==="g"?"kg":"l"}`:`${Math.round(x.q*10)/10}${x.u||" ×"}`;
+let past="";
+function history(){const f=S.food,key=d=>d.toLocaleDateString("en-CA"),y=new Date();y.setDate(y.getDate()-1);past=past||key(y);
+const s=el("section");s.append(el("h2","Edit a past day"));const date=el("input");date.type="date";date.max=key(y);date.value=past;date.setAttribute("aria-label","Day to edit");date.onchange=()=>{if(date.value&&date.value<=date.max){past=date.value;drawFood()}};s.append(date);
+const list=f.log[past]||[];s.append(el("p",`${list.reduce((t,x)=>t+x.k,0)} kcal · ${list.reduce((t,x)=>t+x.p,0)}g protein`,"up"));
+list.forEach(x=>{const r=el("div",null,"item");r.append(el("span",`${x.name} · ${x.k} kcal, ${x.p}g`,"m"),btn("Remove",()=>{f.log[past]=list.filter(a=>a!==x);save();drawFood()}));s.append(r)});
+const sel=el("select");sel.setAttribute("aria-label","Food to add");const choices=f.meals.concat([{name:"Small extra",k:200,p:5},{name:"Medium extra",k:450,p:15},{name:"Big meal out",k:900,p:35}]);choices.forEach((m,i)=>{const o=el("option",m.name);o.value=i;sel.append(o)});
+s.append(sel,btn("Add to this day",()=>{const m=choices[sel.value];(f.log[past]=f.log[past]||[]).push({id:Date.now()+"-"+Math.random(),name:m.name,k:m.k,p:m.p});save();drawFood()}));$("food").append(s)}
 const base=window.drawFood;
-window.drawFood=function(){base();const f=S.food;f.shop=f.shop||{days:7,got:[]};
+window.drawFood=function(){base();history();const f=S.food;f.shop=f.shop||{days:7,got:[]};
 const s=el("section");s.append(el("h2","Shopping list"),el("p","Built from your usual meals.","m"));
 const sel=el("select");sel.setAttribute("aria-label","Days to shop for");for(let d=1;d<=14;d++){const o=el("option",d+(d===1?" day":" days"));o.value=d;o.selected=d===f.shop.days;sel.append(o)}
 sel.onchange=()=>{f.shop.days=+sel.value;f.shop.got=[];save();drawFood()};s.append(sel);
