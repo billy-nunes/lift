@@ -20,12 +20,13 @@ input,select{width:100%;min-width:0;padding:8px;background:var(--bg)}
 .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:6px;margin-top:8px}
 summary{cursor:pointer;padding:10px 0;font-weight:600}a{color:var(--acc)}
 #timer{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 10px);max-width:536px;margin:auto;background:var(--acc);color:var(--on);border:0;border-radius:12px;font-weight:700;font-size:1.2rem;min-height:56px}
-[hidden]{display:none}
+[hidden]{display:none!important}.two{grid-template-columns:1fr 1fr}label{display:block;margin-top:6px}.item{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px}
 </style></head><body><main>
-<h1>Lift</h1><p class="m" id="stats"></p><p class="up" id="msg" role="status"></p>
-<nav class="tabs" id="tabs"></nav><div id="list"></div>
+<h1>Lift</h1><nav class="tabs two"><button id="vt" class="on">Train</button><button id="vf">Food</button></nav><p class="up" id="msg" role="status"></p>
+<div id="train"><p class="m" id="stats"></p><nav class="tabs" id="tabs"></nav><div id="list"></div>
 <button class="go" id="finish" style="width:100%">Finish workout</button>
 <details><summary>History</summary><div id="hist"></div></details>
+</div><div id="food" hidden></div>
 <details><summary>Backup</summary><section>
 <p class="m" id="backed"></p>
 <div class="row"><button id="exp">Export</button><button id="imp">Import</button></div>
@@ -132,8 +133,8 @@ try{if(navigator.canShare&&navigator.canShare({files:[file]}))await navigator.sh
 $("imp").onclick=()=>$("file").click();
 $("file").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
 try{const d=JSON.parse(await f.text());if(!Array.isArray(d.sessions)||!d.sessions.every(s=>DAYS.includes(s.day)&&Array.isArray(s.ex)))throw 0;
-if(!confirm(`Replace what's on this phone with ${d.sessions.length} workouts from the backup?`))return;S={sessions:d.sessions,swaps:d.swaps||{},draft:d.draft||{},backup:d.backup||0};save();day=nextDay();draw();$("msg").textContent="Backup restored."}catch(x){$("msg").textContent="That file isn't a Lift backup."}scrollTo(0,0)};
+if(!confirm(`Replace what's on this phone with ${d.sessions.length} workouts from the backup?`))return;S={sessions:d.sessions,swaps:d.swaps||{},draft:d.draft||{},backup:d.backup||0,food:d.food};save();drawFood();day=nextDay();draw();$("msg").textContent="Backup restored."}catch(x){$("msg").textContent="That file isn't a Lift backup."}scrollTo(0,0)};
 draw();
 navigator.storage?.persist?.();
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
-</script></body></html>
+</script><script src="zxing.js"></script><script src="food.js"></script></body></html>
