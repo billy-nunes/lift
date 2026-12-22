@@ -18,7 +18,7 @@ function history(){const f=S.food,key=d=>d.toLocaleDateString("en-CA"),y=new Dat
 const s=el("section");s.append(el("h2","Edit a past day"));const date=el("input");date.type="date";date.max=key(y);date.value=past;date.setAttribute("aria-label","Day to edit");date.onchange=()=>{if(date.value&&date.value<=date.max){past=date.value;drawFood()}};s.append(date);
 const list=f.log[past]||[];s.append(el("p",`${list.reduce((t,x)=>t+x.k,0)} kcal · ${list.reduce((t,x)=>t+x.p,0)}g protein`,"up"));
 list.forEach(x=>{const r=el("div",null,"item");r.append(el("span",`${x.name} · ${x.k} kcal, ${x.p}g`,"m"),btn("Remove",()=>{f.log[past]=list.filter(a=>a!==x);save();drawFood()}));s.append(r)});
-const sel=el("select");sel.setAttribute("aria-label","Food to add");const choices=f.meals.concat([{name:"Small extra",k:200,p:5},{name:"Medium extra",k:450,p:15},{name:"Big meal out",k:900,p:35}]);choices.forEach((m,i)=>{const o=el("option",m.name);o.value=i;sel.append(o)});
+const sel=el("select");sel.setAttribute("aria-label","Food to add");const choices=f.meals.concat([{name:"Snack",k:200,p:5},{name:"Extra meal",k:450,p:15},{name:"Takeaway or meal out",k:900,p:35}]);choices.forEach((m,i)=>{const o=el("option",m.name);o.value=i;sel.append(o)});
 s.append(sel,btn("Add to this day",()=>{const m=choices[sel.value];(f.log[past]=f.log[past]||[]).push({id:Date.now()+"-"+Math.random(),name:m.name,k:m.k,p:m.p});save();drawFood()}));$("food").append(s)}
 const base=window.drawFood;
 window.drawFood=function(){base();history();const f=S.food;f.shop=f.shop||{days:7,got:[]};

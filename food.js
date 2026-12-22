@@ -40,7 +40,7 @@ if(c.code)f.codes[c.code]=info;if(keep)f.meals.push({id:uid(),name:info.name,k:k
 box.append(a,b,d,e,row(btn("Add to today",()=>use(true,false),"go"),btn("Add and save",()=>use(true,true)),btn("Cancel",close)))}
 else{const file=el("input");file.type="file";file.accept="image/*";file.hidden=true;file.onchange=()=>file.files[0]&&photo(file.files[0]);
 const [a,code]=field("Or type the barcode number","","numeric");
-box.append(row(btn("Scan barcode",()=>scan(box),"go"),btn("Use a photo",()=>file.click())),file,a,row(btn("Look up",()=>lookup(code.value)),btn("Enter from label",()=>{form={name:"",k100:"",p100:"",g:100};drawFood()})),el("p","Quick extra, rough guess:","m"),row(btn("Small",()=>log("Small extra",200,5)),btn("Medium",()=>log("Medium extra",450,15)),btn("Big",()=>log("Big meal out",900,35))))}
+box.append(row(btn("Scan barcode",()=>scan(box),"go"),btn("Use a photo",()=>file.click())),file,a,row(btn("Look up",()=>lookup(code.value)),btn("Enter from label",()=>{form={name:"",k100:"",p100:"",g:100};drawFood()})),el("p","Ate something else? Tap the closest (rough estimates):","m"),row(btn("Snack · 200 kcal",()=>log("Snack",200,5)),btn("Meal · 450 kcal",()=>log("Extra meal",450,15)),btn("Takeaway · 900 kcal",()=>log("Takeaway or meal out",900,35))))}
 s=sec("Saved meals");
 f.meals.forEach(m=>{const d=el("details");d.append(el("summary",`${m.name} · ${m.k} kcal, ${m.p}g${m.usual?" · usual":""}`));
 const [a,k]=field("Calories",m.k,"numeric"),[b,p]=field("Protein (g)",m.p,"numeric");k.onchange=p.onchange=()=>{m.k=num(k.value);m.p=num(p.value);save();drawFood()};
