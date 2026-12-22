@@ -58,7 +58,7 @@ s.append(el("p",days.length?`On target ${days.filter(d=>Math.abs(d.k-f.targets.k
 s=sec("Targets");const [a,tk]=field("Calories",f.targets.k,"numeric"),[b,tp]=field("Protein (g)",f.targets.p,"numeric");
 s.append(a,b,row(btn("Save targets",()=>{if(num(tk.value)<1500||num(tp.value)<50)return say("Those look too low. Check the numbers.");f.targets={k:num(tk.value),p:num(tp.value)};save();drawFood();say("Targets saved.")})));
 };
-function view(v){stop();$("train").hidden=v!=="train";$("food").hidden=v!=="food";$("vt").className=v==="train"?"on":"";$("vf").className=v==="food"?"on":"";say("");if(v==="food")drawFood()}
-$("vt").onclick=()=>view("train");$("vf").onclick=()=>view("food");
+function view(v){stop();[["train","vt"],["food","vf"],["progress","vp"]].forEach(([id,t])=>{$(id).hidden=v!==id;$(t).className=v===id?"on":""});say("");if(v==="food")drawFood();if(v==="progress")drawProgress()}
+$("vt").onclick=()=>view("train");$("vf").onclick=()=>view("food");$("vp").onclick=()=>view("progress");
 document.addEventListener("visibilitychange",()=>{if(document.hidden)stop();else if(!$("food").hidden&&!form&&root.querySelector("video"))drawFood()});
 })();
