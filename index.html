@@ -23,7 +23,7 @@ summary{cursor:pointer;padding:10px 0;font-weight:600}a{color:var(--acc)}
 [hidden]{display:none!important}.two{grid-template-columns:repeat(3,1fr)}progress{width:45%;accent-color:var(--acc)}label{display:block;margin-top:6px}.item{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px}
 </style></head><body><main>
 <h1>Lift</h1><nav class="tabs two"><button id="vt" class="on">Train</button><button id="vf">Food</button><button id="vp">Progress</button></nav><p class="up" id="msg" role="status"></p>
-<div id="train"><p class="m" id="stats"></p><nav class="tabs" id="tabs"></nav><div id="list"></div>
+<div id="train"><p class="m" id="stats"></p><nav class="tabs" id="tabs"></nav><div class="row" style="margin:0 0 10px"><button id="short" type="button"></button><button id="wake" type="button"></button></div><div id="list"></div>
 <button class="go" id="finish" style="width:100%">Finish workout</button>
 <details><summary>History</summary><div id="hist"></div></details>
 </div><div id="food" hidden></div><div id="progress" hidden></div>
@@ -95,11 +95,13 @@ const dates=[...new Set(S.sessions.map(s=>new Date(s.at).toDateString()))].map(d
 $("stats").textContent=`Days trained: ${dates.filter(d=>d>=mon).length} of 3 this week, ${dates.filter(d=>d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear()).length} this month, ${dates.length} total`;
 $("tabs").textContent="";DAYS.forEach(d=>$("tabs").append(btn(d,()=>{day=d;draw()},d===day?"on":"")));
 const L=$("list");L.textContent="";const dr=S.draft[day]||{};
-PLAN[day].forEach(([base,n,lo,hi],i)=>{const name=(S.swaps[day]||{})[i]||base,[muscle,cue,miss]=EX[name],prev=last(name),d=dr[name]||{sets:[],effort:""};
+S.notes=S.notes||{};$("short").textContent="Short session: "+(S.short?"on":"off");$("short").className=S.short?"on":"";
+PLAN[day].forEach(([base,n,lo,hi],i)=>{if(S.short&&!(day==="Upper B"?[0,1,2,4]:[0,1,2,3]).includes(i))return;const name=(S.swaps[day]||{})[i]||base,[muscle,cue,miss]=EX[name],prev=last(name),d=dr[name]||{sets:[],effort:""};
 const keep=()=>{(S.draft[day]=S.draft[day]||{})[name]=d;save()};
 const c=el("section");c.append(el("h2",name),el("p",`${muscle} · ${n} sets of ${lo}-${hi}`,"m"));
 if(prev)c.append(el("p","Last: "+prev.sets.map(a=>`${a.w}kg × ${a.r}`).join(", "),"m"));
 c.append(el("p",advice(name,lo,hi,prev),"up"));
+const note=el("input");note.value=S.notes[name]||"";note.placeholder="Machine settings, e.g. seat 4";note.setAttribute("aria-label",name+" machine settings");note.oninput=()=>{S.notes[name]=note.value;save()};c.append(note);
 for(let k=0;k<n;k++){const row=el("div",null,"set"),v=d.sets[k]||(d.sets[k]={w:"",r:"",ok:false}),p=prev&&(prev.sets[k]||prev.sets[0]);
 const inp=(f,label)=>{const x=el("input");x.type="text";x.inputMode=f==="w"?"decimal":"numeric";x.placeholder=p?p[f]:label;x.setAttribute("aria-label",`${name} set ${k+1} ${label}`);x.value=v[f];x.oninput=()=>{v[f]=x.value.replace(",",".");v.ok=false;tick.className="";keep()};return x};
 const w=inp("w","kg"),r=inp("r","reps");
@@ -127,14 +129,15 @@ $("finish").onclick=()=>{const dr=S.draft[day]||{};
 const names=PLAN[day].map(([b],i)=>(S.swaps[day]||{})[i]||b);
 const ex=names.filter(n=>dr[n]).map(n=>({name:n,effort:dr[n].effort,sets:dr[n].sets.filter(a=>a.ok).map(a=>({w:parseFloat(a.w)||0,r:parseInt(a.r)}))})).filter(e=>e.sets.length);
 if(!ex.length){$("msg").textContent="Tap ✓ on at least one set first.";scrollTo(0,0);return}
-S.sessions.unshift({day,at:Date.now(),ex});delete S.draft[day];const done=day;day=nextDay();save();draw();$("msg").textContent=done+" saved. Next: "+day+".";end=0;tick();scrollTo(0,0)};
+S.sessions.unshift({day,at:Date.now(),ex});S.short=false;delete S.draft[day];const done=day;day=nextDay();save();draw();$("msg").textContent=done+" saved. Next: "+day+".";end=0;tick();scrollTo(0,0)};
+$("short").onclick=()=>{S.short=!S.short;save();draw()};
 $("exp").onclick=async()=>{const name="lift-backup-"+new Date().toISOString().slice(0,10)+".json",file=new File([JSON.stringify(S)],name,{type:"application/json"});
 try{if(navigator.canShare&&navigator.canShare({files:[file]}))await navigator.share({files:[file]});else{const a=el("a");a.href=URL.createObjectURL(file);a.download=name;a.click()}S.backup=Date.now();save();draw()}catch(e){}};
 $("imp").onclick=()=>$("file").click();
 $("file").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
 try{const d=JSON.parse(await f.text());if(!Array.isArray(d.sessions)||!d.sessions.every(s=>DAYS.includes(s.day)&&Array.isArray(s.ex)))throw 0;
-if(!confirm(`Replace what's on this phone with ${d.sessions.length} workouts from the backup?`))return;S={sessions:d.sessions,swaps:d.swaps||{},draft:d.draft||{},backup:d.backup||0,food:d.food,body:d.body};save();drawFood();drawProgress();day=nextDay();draw();$("msg").textContent="Backup restored."}catch(x){$("msg").textContent="That file isn't a Lift backup."}scrollTo(0,0)};
+if(!confirm(`Replace what's on this phone with ${d.sessions.length} workouts from the backup?`))return;S={sessions:d.sessions,swaps:d.swaps||{},draft:d.draft||{},backup:d.backup||0,food:d.food,body:d.body,notes:d.notes||{},awake:d.awake};save();drawFood();drawProgress();day=nextDay();draw();$("msg").textContent="Backup restored."}catch(x){$("msg").textContent="That file isn't a Lift backup."}scrollTo(0,0)};
 draw();
 navigator.storage?.persist?.();
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
-</script><script src="zxing.js"></script><script src="food.js"></script><script src="progress.js"></script></body></html>
+</script><script src="zxing.js"></script><script src="food.js"></script><script src="progress.js"></script><script src="extras.js"></script></body></html>
