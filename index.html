@@ -42,6 +42,11 @@ button.plus{flex:none;width:44px;padding:0;border-radius:22px;color:var(--acc);f
 button.plain{background:none;color:var(--acc)}
 .meal{display:flex;gap:10px;align-items:flex-start;border-top:.5px solid var(--line);padding-top:8px}.meal details{flex:1;min-width:0}
 progress{width:45%;accent-color:var(--acc)}
+.item small{display:block}.item.food{border-top:.5px solid var(--line);padding-top:10px}summary small{display:block;font-weight:400}
+.stack>*+*{margin-top:10px}.find{display:grid;grid-template-columns:1fr auto;gap:8px}
+button.quick{display:flex;flex-direction:column;align-items:center;justify-content:center}
+button.back{margin:0 0 8px;padding-left:0;font-size:1rem}
+section.menu{padding:0 16px}section.menu>button{display:flex;justify-content:space-between;align-items:center;background:none;border-radius:0;padding:0;min-height:52px;margin:0;border-top:.5px solid var(--line)}section.menu>button:first-child{border:0}section.menu>button::after{content:"›";color:var(--mute);font-size:1.3rem}
 .rings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center}.rings svg{width:112px;max-width:100%;display:block;margin:0 auto 8px}.rings b{display:block;font-size:1.05rem}
 .seg,#tabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px;background:var(--fill);border-radius:10px;padding:2px;margin-top:12px}
 #tabs{margin:12px 0}
@@ -74,6 +79,7 @@ progress{width:45%;accent-color:var(--acc)}
 <section><h2>During workouts</h2><button id="wake" type="button" style="width:100%"></button></section>
 <section><h2>Rest timer</h2><label class="m">Heavy lifts<select id="rheavy"></select></label><label class="m">Other exercises<select id="rother"></select></label><button id="sound" type="button" style="width:100%"></button></section>
 <section><h2>Weekly goal</h2><label class="m">Training days per week<select id="goal"></select></label></section>
+<section id="targets"></section>
 <section><h2>Backup</h2><p class="m" id="backed"></p><div class="row"><button id="exp">Export</button><button id="imp">Import</button></div><input type="file" id="file" accept=".json,application/json" hidden></section>
 <p class="m" id="ver" style="text-align:center"></p>
 </div>
@@ -120,7 +126,7 @@ const PLAN={"Upper A":[["Incline machine press",3,6,10],["Lat pulldown",3,8,12],
 "Lower A":[["Hack squat",3,6,10],["Dumbbell Romanian deadlift",3,8,12],["Leg extension",3,10,15],["Seated leg curl",3,10,15],["Standing calf raise",3,10,15],["Cable crunch",3,10,15]],
 "Upper B":[["Incline dumbbell press",3,8,12],["Assisted pull-up",3,6,10],["Seated cable row",3,8,12],["Pec deck",2,10,15],["Dumbbell lateral raise",4,12,20],["Reverse pec deck",3,12,20],["Hammer curl",2,10,15],["Overhead cable extension",2,10,15]],
 "Lower B":[["Leg press",3,10,12],["Machine hip thrust",3,8,12],["Bulgarian split squat",2,8,12],["Lying leg curl",3,10,15],["Seated calf raise",3,10,15],["Hanging knee raise",3,10,15]]};
-const DAYS=Object.keys(PLAN),KEY="lift.v1",VERSION="15 (22 Dec 2026)";
+const DAYS=Object.keys(PLAN),KEY="lift.v1",VERSION="16 (22 Dec 2026)";
 const $=i=>document.getElementById(i);
 let S={sessions:[],swaps:{},draft:{},backup:0};
 try{S={...S,...JSON.parse(localStorage.getItem(KEY))}}catch(e){}
