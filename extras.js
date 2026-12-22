@@ -16,10 +16,10 @@ const amount=x=>x.q>=1000&&x.u?`${+(x.q/1000).toFixed(2)}${x.u==="g"?"kg":"l"}`:
 let past="";
 function history(){const f=S.food,key=d=>d.toLocaleDateString("en-CA"),y=new Date();y.setDate(y.getDate()-1);past=past||key(y);
 const s=el("section");s.append(el("h2","Edit a past day"));const date=el("input");date.type="date";date.max=key(y);date.value=past;date.setAttribute("aria-label","Day to edit");date.onchange=()=>{if(date.value&&date.value<=date.max){past=date.value;drawFood()}};s.append(date);
-const list=f.log[past]||[];s.append(el("p",`${list.reduce((t,x)=>t+x.k,0)} kcal · ${list.reduce((t,x)=>t+x.p,0)}g protein`,"up"));
+const list=f.log[past]||[];s.append(el("p",`${list.reduce((t,x)=>t+x.k,0)} kcal · ${list.reduce((t,x)=>t+x.p,0)}g protein · ${list.reduce((t,x)=>t+(x.s||0),0)}g sugar`,"up"));
 list.forEach(x=>{const r=el("div",null,"item");r.append(el("span",`${x.name} · ${x.k} kcal, ${x.p}g`,"m"),(()=>{const b=btn("✕",()=>{f.log[past]=list.filter(a=>a!==x);save();drawFood()},"x");b.setAttribute("aria-label","Remove "+x.name);return b})());s.append(r)});
-const sel=el("select");sel.setAttribute("aria-label","Food to add");const choices=f.meals.concat([{name:"Snack",k:200,p:5},{name:"Extra meal",k:450,p:15},{name:"Takeaway or meal out",k:900,p:35}]);choices.forEach((m,i)=>{const o=el("option",m.name);o.value=i;sel.append(o)});
-s.append(sel,btn("Add to this day",()=>{const m=choices[sel.value];(f.log[past]=f.log[past]||[]).push({id:Date.now()+"-"+Math.random(),name:m.name,k:m.k,p:m.p});save();drawFood()}));$("food").append(s)}
+const sel=el("select");sel.setAttribute("aria-label","Food to add");const choices=f.meals.concat([{name:"Snack",k:200,p:5,s:15},{name:"Extra meal",k:450,p:15,s:10},{name:"Takeaway or meal out",k:900,p:35,s:15}]);choices.forEach((m,i)=>{const o=el("option",m.name);o.value=i;sel.append(o)});
+s.append(sel,btn("Add to this day",()=>{const m=choices[sel.value];(f.log[past]=f.log[past]||[]).push({id:Date.now()+"-"+Math.random(),name:m.name,k:m.k,p:m.p,s:m.s});save();drawFood()}));$("food").append(s)}
 const base=window.drawFood;
 window.drawFood=function(){base();history();const f=S.food;f.shop=f.shop||{days:7,got:[]};
 const s=el("section");s.append(el("h2","Shopping list"),el("p","Built from your usual meals.","m"));

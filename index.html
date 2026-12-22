@@ -42,7 +42,7 @@ button.plus{flex:none;width:44px;padding:0;border-radius:22px;color:var(--acc);f
 button.plain{background:none;color:var(--acc)}
 .meal{display:flex;gap:10px;align-items:flex-start;border-top:.5px solid var(--line);padding-top:8px}.meal details{flex:1;min-width:0}
 progress{width:45%;accent-color:var(--acc)}
-.rings{display:grid;grid-template-columns:1fr 1fr;gap:12px;text-align:center}.rings svg{width:112px;max-width:100%;display:block;margin:0 auto 8px}.rings b{display:block;font-size:1.05rem}
+.rings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center}.rings svg{width:112px;max-width:100%;display:block;margin:0 auto 8px}.rings b{display:block;font-size:1.05rem}
 .seg,#tabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px;background:var(--fill);border-radius:10px;padding:2px;margin-top:12px}
 #tabs{margin:12px 0}
 .seg button,#tabs button{background:none;color:var(--ink);font-size:.85rem;font-weight:500;min-height:36px;border-radius:8px;padding:4px}
@@ -68,8 +68,7 @@ progress{width:45%;accent-color:var(--acc)}
 <h1>Lift</h1><nav class="bar"><button id="vt" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6M7 6v12M17 6v12M20 9v6M7 12h10"/></svg>Train</button><button id="vf"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v6a2 2 0 0 0 4 0V3M8 11v10M17 3c-2 1-3 4-3 8h3v10"/></svg>Food</button><button id="vp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-6M3 20h18"/></svg>Progress</button><button id="vs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5M8 14.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5"/></svg>Settings</button></nav><p class="up" id="msg" role="status"></p>
 <div id="train"><p class="m" id="stats"></p><nav id="tabs"></nav><div id="list"></div>
 <button class="go" id="finish" style="width:100%">Finish workout</button><div class="row" style="margin:10px 0 12px"><button id="short" type="button"></button></div>
-<details><summary>History</summary><div id="hist"></div></details>
-</div><div id="food" hidden></div><div id="progress" hidden></div>
+</div><div id="food" hidden></div><div id="progress" hidden><div id="prog"></div><details><summary>History</summary><div id="hist"></div></details></div>
 <div id="settings" hidden>
 <section><h2>Appearance</h2><div class="seg" id="theme"><button type="button" data-t="light">Light</button><button type="button" data-t="dark">Dark</button><button type="button" data-t="auto">Auto</button></div></section>
 <section><h2>During workouts</h2><button id="wake" type="button" style="width:100%"></button></section>
@@ -128,12 +127,35 @@ function btn(t,fn,c){const b=el("button",t,c);b.type="button";b.onclick=fn;retur
 const nextDay=()=>{const l=S.sessions[0];return l?DAYS[(DAYS.indexOf(l.day)+1)%4]:DAYS[0]};
 let day=Object.keys(S.draft).find(d=>Object.keys(S.draft[d]).length)||nextDay(),end=0,ac;
 const last=n=>{for(const s of S.sessions){const e=s.ex.find(e=>e.name===n);if(e)return e}};
-function advice(name,lo,hi,prev){if(!prev)return "First time: pick a weight that leaves 1-3 reps spare.";
-const assist=name.startsWith("Assisted"),up=assist?"use a bit less assistance":"go up one weight step";
-if(prev.effort==="Easy")return "Felt easy last time: "+up+".";
-if(prev.sets.every(a=>a.r>=hi))return "Top of range hit: "+up+".";
-if(prev.sets.some(a=>a.r<lo))return "Below "+lo+" reps last time: "+(assist?"use more assistance.":"drop the weight slightly.");
-return "Same weight, try for one more rep."}
+const stepFor=n=>(S.steps||{})[n]||(n.toLowerCase().includes("dumbbell")||n==="Hammer curl"?2:2.5);
+const slot=n=>{for(const d in PLAN)for(let i=0;i<PLAN[d].length;i++)if(((S.swaps[d]||{})[i]||PLAN[d][i][0])===n)return PLAN[d][i]};
+const isAssist=n=>n.startsWith("Assisted");
+const topW=(n,e)=>(isAssist(n)?Math.min:Math.max)(...e.sets.map(a=>a.w));
+const atTop=(n,e)=>{const w=topW(n,e);return e.sets.filter(a=>a.w===w)};
+function compare(n,a,b){const d=isAssist(n)?-1:1,wa=topW(n,a),wb=topW(n,b);if(wa!==wb)return Math.sign(wa-wb)*d;
+const x=atTop(n,a),y=atTop(n,b),m=Math.min(x.length,y.length),sum=l=>l.slice(0,m).reduce((t,s)=>t+s.r,0);return Math.sign(sum(x)-sum(y))}
+const entries=(n,list=S.sessions)=>[...list].sort((a,b)=>a.at-b.at).flatMap(s=>s.ex.filter(e=>e.name===n&&e.sets.length));
+function stall(n){let best,peak,prev,count=0,stalls=0,due=false;
+for(const e of entries(n)){if(!best){best=peak=e}
+else if(due&&compare(n,{sets:[{w:topW(n,e),r:0}]},{sets:[{w:topW(n,prev),r:0}]})<0){best=e;count=0}
+else if(compare(n,e,best)>0){best=e;count=0;if(compare(n,e,peak)>0){peak=e;stalls=0}}
+else if(++count===3)stalls++;
+due=count>=3;prev=e}
+return due?(stalls>1?"swap":"drop"):""}
+function target(name,sets,lo,hi){const hist=entries(name),prev=hist[hist.length-1];
+if(!prev)return{w:"",reps:[],text:"First time: pick a weight that leaves 1-3 reps spare."};
+const assist=isAssist(name),d=assist?-1:1,step=stepFor(name),w=topW(name,prev),now=atTop(name,prev),short=now.some(a=>a.r<lo);
+const round=x=>Math.max(0,Math.round(Math.round(x/step)*step*100)/100),fresh=(nw,why)=>({w:nw,reps:[],r:lo,text:`Today: ${nw}kg${assist?" assistance":""} × ${lo} or more. ${why}`});
+const stuck=stall(name);
+if(stuck==="drop"&&w>0){let nw=round(w*(assist?1.1:.9));if(nw===w)nw=round(w-d*step);return fresh(nw,"No progress for 3 sessions, so ease off and build back up.")}
+if(!short&&(prev.effort==="Easy"||(prev.sets.length>=sets&&now.every(a=>a.r>=hi)))){
+if(w===0)return{w,reps:[],r:hi,text:`Today: ${hi} reps, lowering slowly. ${assist?"You no longer need assistance.":"Add a small weight when that feels easy."}`};
+return fresh(Math.max(0,Math.round((w+d*step)*100)/100),prev.effort==="Easy"?"Last time felt easy.":"Up a step: you hit the top of the range.")}
+if(short){const before=hist[hist.length-2];
+if(before&&w>0&&atTop(name,before).some(a=>a.r<lo)&&(topW(name,before)-w)*d>=0)return fresh(round(w-d*step),"Short of the range twice, so go one step easier.");
+return{w,reps:[],r:lo,text:`Today: ${w}kg again. Get every set to ${lo} reps.`}}
+const reps=Array.from({length:sets},(_,k)=>Math.min(hi,(now[k]||now[now.length-1]).r+1));
+return{w,reps,r:reps[reps.length-1],text:`Today: ${w}kg, reps ${reps.join(" · ")}. ${stuck==="swap"?"Stuck twice: consider swapping this exercise below.":"Beat last time by a rep."}`}}
 const DEMO={"Incline machine press": "Leverage_Incline_Chest_Press", "Incline dumbbell press": "Incline_Dumbbell_Press", "Machine chest press": "Leverage_Chest_Press", "Pec deck": "Butterfly", "Lat pulldown": "Wide-Grip_Lat_Pulldown", "Assisted pull-up": "Band_Assisted_Pull-Up", "Chest-supported row": "Lying_T-Bar_Row", "Seated cable row": "Seated_Cable_Rows", "Single-arm cable pulldown": "One_Arm_Lat_Pulldown", "Machine shoulder press": "Leverage_Shoulder_Press", "Seated dumbbell shoulder press": "Dumbbell_Shoulder_Press", "Dumbbell lateral raise": "Side_Lateral_Raise", "Reverse pec deck": "Reverse_Machine_Flyes", "Face pull": "Face_Pull", "Cable triceps pushdown": "Triceps_Pushdown", "Overhead cable extension": "Cable_Rope_Overhead_Triceps_Extension", "Cable curl": "Standing_Biceps_Cable_Curl", "Dumbbell curl": "Dumbbell_Bicep_Curl", "Hammer curl": "Hammer_Curls", "Hack squat": "Hack_Squat", "Leg press": "Leg_Press", "Smith machine squat": "Smith_Machine_Squat", "Leg extension": "Leg_Extensions", "Bulgarian split squat": "Split_Squat_with_Dumbbells", "Dumbbell Romanian deadlift": "Stiff-Legged_Dumbbell_Deadlift", "Seated leg curl": "Seated_Leg_Curl", "Lying leg curl": "Lying_Leg_Curls", "Standing calf raise": "Standing_Calf_Raises", "Seated calf raise": "Seated_Calf_Raise", "Cable crunch": "Cable_Crunch"},IMG="https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@a304abf2afcf2d2e89db658431f2a1ae52b5ebf1/exercises/";
 let flip;
 function demo(g,name){const img=el("img");img.alt=name+" demonstration";img.style.cssText="width:100%;border-radius:8px";const note=el("p",name==="Assisted pull-up"?"Photos show the band version.":name==="Dumbbell Romanian deadlift"?"Photos show a similar stiff-leg version.":"","m");let k=0,failed=false;
@@ -157,12 +179,12 @@ const keep=()=>{(S.draft[day]=S.draft[day]||{})[name]=d;save()};
 for(let k=0;k<n;k++)d.sets[k]=d.sets[k]||{w:"",r:"",ok:false};
 const c=el("section");c.append(el("p",`Exercise ${cur+1} of ${list.length} · ${muscle}`,"m"),el("h2",name),el("p",`${n} sets of ${lo}-${hi} reps`,"m"));
 if(prev)c.append(el("p","Last: "+prev.sets.map(a=>`${a.w}kg × ${a.r}`).join(", "),"m"));
-c.append(el("p",advice(name,lo,hi,prev),"tip"));
+const goal=target(name,n,lo,hi);c.append(el("p",goal.text,"tip"));
 if(S.notes[name])c.append(el("p","Settings: "+S.notes[name],"m"));
 d.sets.slice(0,n).forEach((a,k)=>{if(!a.ok)return;const b=btn("",()=>{a.ok=false;keep();draw()},"done");b.append(el("span",`Set ${k+1}   ${a.w||0}kg × ${a.r}`),el("b","✓"));b.setAttribute("aria-label",`Set ${k+1} logged. Tap to change.`);c.append(b)});
-const step=(S.steps=S.steps||{})[name]||(name.toLowerCase().includes("dumbbell")||name==="Hammer curl"?2:2.5);
+S.steps=S.steps||{};const step=stepFor(name);
 const k=d.sets.slice(0,n).findIndex(a=>!a.ok);
-if(k>=0){const v=d.sets[k],from=(k>0&&d.sets[k-1].ok?d.sets[k-1]:prev&&(prev.sets[k]||prev.sets[prev.sets.length-1]))||{};
+if(k>=0){const v=d.sets[k],from={w:k>0&&d.sets[k-1].ok?d.sets[k-1].w:goal.w,r:goal.reps[k]??goal.r??""};
 const big=(f,unit,by)=>{const row=el("div",null,"big"),l=el("label",null,"m"),x=el("input");x.inputMode=f==="w"?"decimal":"numeric";x.value=v[f]!==""?v[f]:(from[f]??"");x.placeholder="0";x.setAttribute("aria-label",`${name} set ${k+1} ${unit}`);x.oninput=()=>{v[f]=x.value.replace(",",".");keep()};l.append(x,unit);
 const nudge=dir=>{x.value=String(Math.max(0,Math.round(((parseFloat(x.value.replace(",","."))||0)+dir*by)*100)/100));x.oninput()};
 const m=btn("−",()=>nudge(-1)),p=btn("+",()=>nudge(1));m.setAttribute("aria-label","Less "+unit);p.setAttribute("aria-label","More "+unit);row.append(m,l,p);c.append(row);return x};
@@ -184,8 +206,8 @@ const H=$("hist");H.textContent="";if(!S.sessions.length)H.append(el("p","No wor
 S.sessions.slice(0,30).forEach(s=>{const c=el("details");c.append(el("summary",`${s.day} · ${new Date(s.at).toLocaleDateString("en-GB",{day:"numeric",month:"short"})}`));
 s.ex.forEach(e=>{c.append(el("p",e.name,"m"));e.sets.forEach((a,k)=>{const row=el("div",null,"item");const f=(key,unit)=>{const x=el("input");x.inputMode="decimal";x.value=a[key];x.setAttribute("aria-label",`${e.name} set ${k+1} ${unit}`);x.onchange=()=>{const v=parseFloat(x.value.replace(",","."));if(v>0||(key==="w"&&v===0)){a[key]=key==="r"?Math.round(v):v;save()}else x.value=a[key]};return x};
 row.append(f("w","kg"),el("span","kg ×","m"),f("r","reps"),btn("✕",()=>{e.sets.splice(e.sets.indexOf(a),1);if(!e.sets.length)s.ex.splice(s.ex.indexOf(e),1);if(!s.ex.length)S.sessions.splice(S.sessions.indexOf(s),1);save();row.remove()}));c.append(row)})});
-c.append(btn("Done editing",()=>draw()));
-const b=btn("Delete",()=>{if(b.textContent==="Delete"){b.textContent="Tap again to delete";return}S.sessions=S.sessions.filter(x=>x!==s);save();draw()});c.append(b);H.append(c)});
+c.append(btn("Done editing",()=>{draw();drawProgress()}));
+const b=btn("Delete",()=>{if(b.textContent==="Delete"){b.textContent="Tap again to delete";return}S.sessions=S.sessions.filter(x=>x!==s);save();draw();drawProgress()});c.append(b);H.append(c)});
 $("backed").textContent=S.backup?"Last export: "+new Date(S.backup).toLocaleDateString("en-GB"):"Never exported. Save to iCloud Drive in the Files app.";
 if(S.sessions.length&&Date.now()-S.backup>14*864e5)$("backed").textContent+=" Backup due."}
 function rest(sec){end=Date.now()+sec*1000;try{ac=ac||new AudioContext();ac.resume()}catch(e){}tick()}
@@ -197,7 +219,7 @@ $("finish").onclick=()=>{const dr=S.draft[day]||{};
 const names=PLAN[day].map(([b],i)=>(S.swaps[day]||{})[i]||b);
 const ex=names.filter(n=>dr[n]).map(n=>({name:n,effort:dr[n].effort,sets:dr[n].sets.filter(a=>a.ok).map(a=>({w:parseFloat(a.w)||0,r:parseInt(a.r)}))})).filter(e=>e.sets.length);
 if(!ex.length){$("msg").textContent="Log at least one set first.";scrollTo(0,0);return}
-S.sessions.unshift({day,at:Date.now(),ex});S.short=false;delete S.draft[day];curDay=null;const done=day;day=nextDay();save();draw();$("msg").textContent=done+" saved. Next: "+day+".";end=0;tick();scrollTo(0,0)};
+S.sessions.unshift({day,at:Date.now(),ex});S.short=false;delete S.draft[day];curDay=null;const done=day;day=nextDay();save();draw();$("msg").textContent=done+" saved. Your summary is in Progress.";end=0;tick();scrollTo(0,0)};
 $("short").onclick=()=>{S.short=!S.short;save();draw()};
 $("exp").onclick=async()=>{const name="lift-backup-"+new Date().toISOString().slice(0,10)+".json",file=new File([JSON.stringify(S)],name,{type:"application/json"});
 try{if(navigator.canShare&&navigator.canShare({files:[file]}))await navigator.share({files:[file]});else{const a=el("a");a.href=URL.createObjectURL(file);a.download=name;a.click()}S.backup=Date.now();save();draw()}catch(e){}};
