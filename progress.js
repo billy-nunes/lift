@@ -33,7 +33,7 @@ const r=el("div",null,"row");r.append(i,btn("Save today",()=>{const n=parseFloat
 if(!list.length)return note(s,"Nothing logged yet.");
 const x=list[list.length-1],week=span(list,0,7);note(s,`Latest ${x.v}${unit} on ${new Date(x.d).toLocaleDateString("en-GB",{day:"numeric",month:"short"})}${unit==="kg"&&week.length?` · 7-day average ${avg(week.map(a=>a.v)).toFixed(1)}kg`:""}`);
 if(list.length>1)s.append(chart(list.slice(-30).map(a=>a.v),title+" trend"));
-s.append(btn("Remove latest",()=>{list.pop();save();drawProgress()}))};
+s.append(btn("Remove latest",()=>{list.pop();save();drawProgress()},"plain"))};
 body("Weight",b.weights,"kg",40,200);body("Waist (every 2 weeks)",b.waist,"cm",50,200);
 s=sec("Sets in the last 7 days");const sets={};S.sessions.filter(x=>Date.now()-x.at<7*DAY).forEach(x=>x.ex.forEach(e=>{const m=(EX[e.name]||[])[0];if(m)sets[m]=(sets[m]||0)+e.sets.length}));
 [...new Set(Object.values(EX).map(e=>e[0]))].forEach(m=>{const n=sets[m]||0,big=["Chest","Back","Side delts","Quads","Hamstrings"].includes(m);const r=el("div",null,"item");const bar=el("progress");bar.max=10;bar.value=Math.min(n,10);bar.setAttribute("aria-label",m+" sets");r.append(el("span",`${m}: ${n}${big?" of 10":""}`,"m"),bar);s.append(r)});
