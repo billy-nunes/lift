@@ -63,7 +63,7 @@ const PLAN={"Upper A":[["Incline machine press",3,6,10],["Lat pulldown",3,8,12],
 "Lower A":[["Hack squat",3,6,10],["Dumbbell Romanian deadlift",3,8,12],["Leg extension",3,10,15],["Seated leg curl",3,10,15],["Standing calf raise",3,10,15],["Cable crunch",3,10,15]],
 "Upper B":[["Incline dumbbell press",3,8,12],["Assisted pull-up",3,6,10],["Seated cable row",3,8,12],["Pec deck",2,10,15],["Dumbbell lateral raise",4,12,20],["Reverse pec deck",3,12,20],["Hammer curl",2,10,15],["Overhead cable extension",2,10,15]],
 "Lower B":[["Leg press",3,10,12],["Machine hip thrust",3,8,12],["Bulgarian split squat",2,8,12],["Lying leg curl",3,10,15],["Seated calf raise",3,10,15],["Hanging knee raise",3,10,15]]};
-const DAYS=Object.keys(PLAN),KEY="lift.v1",VERSION="17 (22 Dec 2026)";
+const DAYS=Object.keys(PLAN),KEY="lift.v1",VERSION="18 (22 Dec 2026)";
 const $=i=>document.getElementById(i);
 let S={sessions:[],swaps:{},draft:{},backup:0};
 try{S={...S,...JSON.parse(localStorage.getItem(KEY))}}catch(e){}
@@ -96,7 +96,7 @@ const stuck=stall(name);
 if(stuck==="drop"&&w>0){let nw=round(w*(assist?1.1:.9));if(nw===w)nw=round(w-d*step);return fresh(nw,"No progress for 3 sessions, so ease off and build back up.")}
 if(!short&&(prev.effort==="Easy"||(prev.sets.length>=sets&&now.every(a=>a.r>=hi)))){
 if(w===0)return{w,reps:[],r:hi,text:`Today: ${hi} reps, lowering slowly. ${assist?"You no longer need assistance.":"Add a small weight when that feels easy."}`};
-return fresh(Math.max(0,Math.round((w+d*step)*100)/100),prev.effort==="Easy"?"Last time felt easy.":"Up a step: you hit the top of the range.")}
+return{...fresh(Math.max(0,Math.round((w+d*step)*100)/100),prev.effort==="Easy"?"Last time felt easy.":"Up a step: you hit the top of the range."),up:true,from:w}}
 if(short){const before=hist[hist.length-2];
 if(before&&w>0&&atTop(name,before).some(a=>a.r<lo)&&(topW(name,before)-w)*d>=0)return fresh(round(w-d*step),"Short of the range twice, so go one step easier.");
 return{w,reps:[],r:lo,text:`Today: ${w}kg again. Get every set to ${lo} reps.`}}
@@ -107,6 +107,9 @@ let flip;
 function demo(g,name){const img=el("img");img.alt=name+" demonstration";img.style.cssText="width:100%;border-radius:8px";const note=el("p",name==="Assisted pull-up"?"Photos show the band version.":name==="Dumbbell Romanian deadlift"?"Photos show a similar stiff-leg version.":"","m");let k=0,failed=false;
 img.onerror=()=>{failed=true;img.hidden=true;note.textContent="Couldn't load the photos. Check your signal."};
 g.addEventListener("toggle",()=>{clearInterval(flip);if(!g.open)return;img.src=IMG+DEMO[name]+"/"+k+".jpg";flip=setInterval(()=>{if(!img.isConnected)return clearInterval(flip);if(!failed){k=1-k;img.src=IMG+DEMO[name]+"/"+k+".jpg"}},1200)});g.append(img,note)}
+function nextGoal(name,d,n,lo,hi){S.sessions.unshift({at:Date.now(),ex:[{name,effort:d.effort,sets:d.sets.slice(0,n).filter(a=>a.ok).map(a=>({w:parseFloat(a.w)||0,r:parseInt(a.r)}))}]});try{return target(name,n,lo,hi)}finally{S.sessions.shift()}}
+const SAFE=["Leg extension","Seated leg curl","Lying leg curl","Pec deck","Cable triceps pushdown","Cable curl"];
+const strip=(t,x)=>{const b=el("div",null,"strip");b.append(el("b",t),el("p",x));return b};
 let cur=0,curDay,restLen=1;
 const plain=n=>!/dumbbell|hammer|hanging|bulgarian|leg press|hack|smith/i.test(n);
 const wide=()=>Math.min(innerWidth,520)-40;
@@ -146,11 +149,20 @@ x.oninput=()=>{v[f]=x.value.replace(",",".");keep();fit()};x.fit=fit;fit();l.app
 const nudge=dir=>{x.value=String(Math.max(0,Math.round(((parseFloat(x.value.replace(",","."))||0)+dir*by)*100)/100));x.oninput()};
 const m=btn("−",()=>nudge(-1)),p=btn("+",()=>nudge(1)),st=el("div",null,"steps");m.setAttribute("aria-label","Less "+unit);p.setAttribute("aria-label","More "+unit);st.append(p,m);row.append(l,st);nums.append(row);return x};
 const w=big("w",assist?"kg help":/dumbbell|hammer/i.test(name)?"kg each":"kg",step),reps=big("r","reps",1);
-if(k>0)c.append(chips());else{c.append(el("p",goal.text.replace(/^Today:.*?\. (?=\S)/,""),"why"));if(prev)c.append(el("p",`Last time ${topW(name,prev)} kg × ${atTop(name,prev).map(a=>a.r).join(", ")}`,"m"))}
+const check=k===n-1&&SAFE.includes(name)&&!goal.up&&!stall(name)&&!!prev&&(!!d.check||(S.sessions.length>=6&&Date.now()-(S.tested||0)>28*864e5)),plan=parseInt(from.r)||lo;
+if(k>0)c.append(chips());
+if(check)c.append(strip("Effort check: go to your limit",`Do as many good reps as you can. The plan was ${plan}.`));
+if(k===0&&goal.up)c.append(strip(`Move up today: ${goal.from} → ${goal.w} kg${assist?" help":""}`,`Aim for ${lo} or more. You'll get fewer reps at first, and that's normal.`));
+else if(k===0){c.append(el("p",goal.text.replace(/^Today:.*?\. (?=\S)/,""),"why"));if(prev)c.append(el("p",`Last time ${topW(name,prev)} kg × ${atTop(name,prev).map(a=>a.r).join(", ")}`,"m"))}
 if(S.notes[name])c.append(el("p","Machine: "+S.notes[name],"m"));
-c.append(btn("Log set",()=>{if(!(parseInt(reps.value)>0)){reps.focus();return}v.w=w.value.replace(",",".")||"0";v.r=reps.value;v.ok=true;keep();draw();rest(lo<=8?S.rheavy??150:S.rother??90)},"cta log swap"),rb)}
+c.append(btn("Log set",()=>{if(!(parseInt(reps.value)>0)){reps.focus();return}v.w=w.value.replace(",",".")||"0";v.r=reps.value;v.ok=true;if(check){d.check={plan,got:parseInt(v.r)};S.tested=Date.now()}keep();draw();rest(lo<=8?S.rheavy??150:S.rother??90)},"cta log swap"),rb)}
 else{const all=el("div",null,"all");d.sets.slice(0,n).forEach((a,j)=>{const b=btn("",()=>{a.ok=false;keep();draw()});b.append(el("span","Set "+(j+1)),el("b",`${a.w||0} kg × ${a.r}`));b.setAttribute("aria-label",`Set ${j+1} logged. Tap to change.`);all.append(b)});c.append(all);
-const ef=el("div",null,"row");["Easy","Hard","Maxed"].forEach(t=>ef.append(btn(t,()=>{d.effort=d.effort===t?"":t;keep();draw()},d.effort===t?"on":"")));c.append(el("p","How did it feel?","why"),ef,rb);
+const ef=el("div",null,"row effort");[["0","Maxed"],["1-2","Hard"],["3+","Easy"]].forEach(([t,v])=>{const b=btn(t,()=>{d.effort=d.effort===v?"":v;keep();draw()},d.effort===v?"on":"");b.setAttribute("aria-label",t+" more reps");b.setAttribute("aria-pressed",d.effort===v);ef.append(b)});c.append(el("p","How many more could you have done?","why"),ef);
+const nxt=nextGoal(name,d,n,lo,hi),maxed=list.filter(o=>full(o)&&dr[o.name].effort==="Maxed").length,done=list.filter(full).length;
+const say=d.effort==="Easy"?nxt.up?"That was too light.":"You had more in you. Push closer to your limit next time.":d.effort==="Hard"?"Spot on. That's the effort that builds muscle.":d.effort==="Maxed"?maxed>=3&&maxed>=done/2?"You've gone all out on most lifts today. Leave 1 or 2 reps spare on the rest.":"All out. Fine now and then, but leave 1 or 2 spare on most sets.":"";
+if(nxt.up)c.append(strip(`Next time: ${nxt.w} kg${assist?" help":""}`,say||"You hit the top of the range on every set, so you've earned it."));else if(say)c.append(el("p",say,"why"));
+if(d.check){const x=d.check.got-d.check.plan;c.append(el("p",x>=3?`Effort check: ${x} more than planned. You've been stopping early, so push closer on your other lifts.`:"Effort check: close to plan, so you're judging your effort well.","why"))}
+c.append(rb);
 const open=list.findIndex(o=>!full(o));
 c.append(allDone?btn("Finish workout",finish,"cta log"):btn("Next exercise",()=>go(cur<list.length-1?cur+1:open),"cta log"))}
 const lines=el("div",null,"lines"),nx=list[cur+1];
@@ -198,7 +210,7 @@ try{if(navigator.canShare&&navigator.canShare({files:[file]}))await navigator.sh
 $("imp").onclick=()=>$("file").click();
 $("file").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
 try{const d=JSON.parse(await f.text());if(!Array.isArray(d.sessions)||!d.sessions.every(s=>DAYS.includes(s.day)&&Array.isArray(s.ex)))throw 0;
-if(!confirm(`Replace what's on this phone with ${d.sessions.length} workouts from the backup?`))return;S={sessions:d.sessions,swaps:d.swaps||{},draft:d.draft||{},backup:d.backup||0,food:d.food,body:d.body,notes:d.notes||{},awake:d.awake,steps:d.steps||{},theme:d.theme||S.theme,short:d.short,rheavy:d.rheavy,rother:d.rother,sound:d.sound,goal:d.goal};save();paint();prefs();drawFood();drawProgress();day=nextDay();draw();$("msg").textContent="Backup restored."}catch(x){$("msg").textContent="That file isn't a Lift backup."}scrollTo(0,0)};
+if(!confirm(`Replace what's on this phone with ${d.sessions.length} workouts from the backup?`))return;S={sessions:d.sessions,swaps:d.swaps||{},draft:d.draft||{},backup:d.backup||0,food:d.food,body:d.body,notes:d.notes||{},awake:d.awake,steps:d.steps||{},theme:d.theme||S.theme,short:d.short,rheavy:d.rheavy,rother:d.rother,sound:d.sound,goal:d.goal,tested:d.tested};save();paint();prefs();drawFood();drawProgress();day=nextDay();draw();$("msg").textContent="Backup restored."}catch(x){$("msg").textContent="That file isn't a Lift backup."}scrollTo(0,0)};
 draw();addEventListener("resize",()=>{if(!document.activeElement?.matches("input,textarea,select")&&!drag&&!anim&&lastW!==innerWidth){lastW=innerWidth;draw()}});let lastW=innerWidth;
 const darkQ=matchMedia("(prefers-color-scheme:dark)");darkQ.addEventListener("change",()=>paint());
 function paint(){const t=S.theme||"light",root=document.documentElement;root.dataset.theme=t==="auto"?darkQ.matches?"dark":"light":t;document.querySelector("meta[name=theme-color]").content=getComputedStyle(root).getPropertyValue("--bg").trim();document.querySelectorAll("#theme button").forEach(b=>{b.className=b.dataset.t===t?"on":"";b.setAttribute("aria-pressed",b.dataset.t===t)})}
